@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { User, Mail, MapPin, Briefcase, Camera } from "lucide-react";
+import { User, Mail, MapPin, Briefcase, Camera, CheckCircle2 } from "lucide-react";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGithub, faGitlab, faLinkedin, faXTwitter, faYoutube, faFacebook } from '@fortawesome/free-brands-svg-icons';
 import { faGlobe } from '@fortawesome/free-solid-svg-icons';
@@ -12,24 +12,36 @@ import { uploadProfileImageAction } from "../services/freelancer-profile.actions
 import { PersonalInfoModal } from "./PersonalInfoModal";
 import { useEffect } from "react";
 import { formatAssetUrl } from "@/lib/utils";
+import { toast } from "sonner";
+import { useUserProfile } from "@/components/shared/providers/UserProfileProvider";
 
 export function PersonalInfoCard() {
     const { data, pendingPersonalInfo, pendingSocialLinks, refresh, isAutofilling } = useFreelancerProfileContext();
+    const userProfile = useUserProfile();
+    const isAdminVerified = (userProfile.verification_status || "").toUpperCase() === "VERIFIED";
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [idProofScore, setIdProofScore] = useState<number | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        fetch("/api/freelancer/id-proof-score")
+        if (!data || isAdminVerified) return;
+        const controller = new AbortController();
+
+        fetch("/api/freelancer/id-proof-score", { signal: controller.signal })
             .then(res => res.json())
             .then(resData => {
                 if (resData && typeof resData.score === 'number') {
                     setIdProofScore(resData.score);
                 }
             })
-            .catch(err => console.error("Failed to fetch ID proof score:", err));
-    }, []);
+            .catch(err => {
+                if (err instanceof DOMException && err.name === "AbortError") return;
+                console.error("Failed to fetch ID proof score:", err);
+            });
+
+        return () => controller.abort();
+    }, [data, isAdminVerified]);
 
     if (!data) return null;
 
@@ -49,13 +61,19 @@ export function PersonalInfoCard() {
             const res = await uploadProfileImageAction(data.user_id, formData);
             if (res.success) {
                 await refresh();
+                toast.success("Profile photo updated successfully.");
             } else {
                 console.error("Failed to upload profile image:", res.error);
+                toast.error(res.error || "Invalid image file. Please upload a valid JPG or PNG file.");
             }
         } catch (err) {
             console.error("Error uploading image:", err);
+            toast.error(err instanceof Error ? err.message : "Failed to upload profile image. Please try again.");
         } finally {
             setIsUploading(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
         }
     };
 
@@ -97,9 +115,14 @@ export function PersonalInfoCard() {
                             <div className="w-1.5 h-1.5 rounded-full bg-current"></div>
                         </div>
                     )}
-                    {idProofScore !== null && (
+                    {isAdminVerified ? (
+                        <div className="ml-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold border flex items-center gap-1 bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800/30">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Verified
+                        </div>
+                    ) : idProofScore !== null && (
                         <div className={`ml-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold border flex items-center gap-1 ${idProofScore >= 75 ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800/30' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/30'}`}>
-                            ID Proof: {idProofScore}%
+                            Verification: {idProofScore}%
                         </div>
                     )}
                 </div>
@@ -113,14 +136,14 @@ export function PersonalInfoCard() {
 
             {isAutofilling ? (
                 <div className="p-6 flex flex-col md:flex-row gap-4 md:gap-8 items-start">
-                    <div className="flex flex-col items-center gap-4 w-full md:w-64 shrink-0">
+                    <div className="flex flex-col items-center gap-4 w-full md:w-52 xl:w-64 shrink-0">
                         <Skeleton className="w-48 h-48 rounded-full" />
                         <Skeleton className="w-full h-8" />
                         <Skeleton className="w-full h-8 mt-1" />
                     </div>
-                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8 w-full">
+                    <div className="flex-1 min-w-0 grid grid-cols-1 xl:grid-cols-2 gap-y-6 gap-x-8 w-full">
                         {Array.from({ length: 8 }).map((_, i) => (
-                            <div key={i} className="space-y-2">
+                            <div key={i} className="space-y-2 min-w-0">
                                 <Skeleton className="h-3 w-20" />
                                 <Skeleton className="h-5 w-40" />
                             </div>
@@ -130,7 +153,7 @@ export function PersonalInfoCard() {
             ) : (
                 <div className="p-6 flex flex-col md:flex-row gap-4 md:gap-8 items-start">
                     {/* Left Column: Profile Picture */}
-                    <div className="flex flex-col items-center gap-4 w-full md:w-64 shrink-0">
+                    <div className="flex flex-col items-center gap-4 w-full md:w-52 xl:w-64 shrink-0">
                         <div className="relative w-48 h-48 rounded-full overflow-hidden border-2 border-border shadow-sm group">
                             {displayData.profile_image_url ? (
                                 /* eslint-disable @next/next/no-img-element */
@@ -181,57 +204,57 @@ export function PersonalInfoCard() {
                     </div>
 
                     {/* Right Column: Personal Info & Social Links */}
-                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8 w-full">
-                    <div>
+                    <div className="flex-1 min-w-0 grid grid-cols-1 xl:grid-cols-2 gap-y-6 gap-x-8 w-full">
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Full Name</label>
-                        <div className="flex items-center gap-2">
-                            <span className="font-medium text-foreground">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-medium text-foreground break-words">
                                 {displayData.user_fname} {displayData.user_mname ? displayData.user_mname + ' ' : ''}{displayData.user_lname} {displayData.suffix_name || ''}
                             </span>
                         </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Primary Role</label>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                             <Briefcase className="h-4 w-4 text-muted-foreground hidden" />
-                            <span className="font-medium text-foreground">{displayData.user_position || 'Not specified'}</span>
+                            <span className="font-medium text-foreground break-words">{displayData.user_position || 'Not specified'}</span>
                         </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Email Address</label>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                             <Mail className="h-4 w-4 text-muted-foreground hidden" />
-                            <span className="font-medium text-foreground">{displayData.user_email}</span>
+                            <span className="font-medium text-foreground break-all">{displayData.user_email}</span>
                         </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Contact Number</label>
-                        <div className="flex items-center gap-2">
-                            <span className="font-medium text-foreground">{displayData.user_contact || 'Not specified'}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-medium text-foreground break-words">{displayData.user_contact || 'Not specified'}</span>
                         </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Location</label>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                             <MapPin className="h-4 w-4 text-muted-foreground hidden" />
-                            <span className="font-medium text-foreground">
+                            <span className="font-medium text-foreground break-words">
                                 {[displayData.user_brgy, displayData.user_city, displayData.user_province].filter(Boolean).join(', ') || 'Not specified'}
                             </span>
                         </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Gender</label>
-                        <div className="flex items-center gap-2">
-                            <span className="font-medium text-foreground">{displayData.gender || 'Not specified'}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-medium text-foreground break-words">{displayData.gender || 'Not specified'}</span>
                         </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Birthday</label>
-                        <div className="flex items-center gap-2">
-                            <span className="font-medium text-foreground">{displayData.user_bday || 'Not specified'}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-medium text-foreground break-words">{displayData.user_bday || 'Not specified'}</span>
                         </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <label className="text-sm md:text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Social Links</label>
                         <div className="flex flex-wrap items-center gap-3">
                             {displaySocialLinks.length > 0 ? (
