@@ -348,7 +348,7 @@ export function ResumeSidebar() {
                 </div>
             )}
 
-            <div className={`bg-card text-card-foreground border rounded-xl shadow-sm p-6 flex flex-row items-center justify-between max-md:flex-col max-md:items-start max-md:gap-2${activeSection === "visibility" ? "" : " max-md:hidden"}`}>
+            <div className={`bg-card text-card-foreground border rounded-xl shadow-sm p-6 flex flex-row flex-wrap items-center justify-between gap-3 max-md:flex-col max-md:items-start max-md:gap-2${activeSection === "visibility" ? "" : " max-md:hidden"}`}>
                 <div className="flex items-center gap-3">
                     <div className="p-2 bg-primary/10 rounded-full text-primary">
                         {visibility === "Private" ? <Lock className="h-5 w-5" /> : visibility === "Recruiters Only" ? <Users className="h-5 w-5" /> : <Globe className="h-5 w-5" />}
@@ -404,10 +404,10 @@ function ResumeItem({ resume, onDelete, onMakePrimary, isPrimary, isUpdating }: 
 
     return (
         <div className="space-y-4">
-            <div className="flex items-start justify-between p-3 border rounded-lg bg-background/50 hover:bg-muted/50 transition-colors">
-                <div className="flex items-center gap-3 overflow-hidden">
+            <div className="flex flex-wrap items-start justify-between gap-2 p-3 border rounded-lg bg-background/50 hover:bg-muted/50 transition-colors">
+                <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
                     <FileText className="h-8 w-8 text-destructive shrink-0" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-foreground truncate">
                             {resume.file_name || "Resume Document"}
                         </p>
@@ -416,7 +416,7 @@ function ResumeItem({ resume, onDelete, onMakePrimary, isPrimary, isUpdating }: 
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0 ml-2">
+                <div className="flex items-center gap-1 shrink-0">
                     {!isPrimary && onMakePrimary && (
                         <Button 
                             variant="ghost" 
